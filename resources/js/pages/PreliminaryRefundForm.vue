@@ -8,7 +8,7 @@
     <Alert v-if="error" type="error" title="Unable to process request" :message="error" role="alert" />
     <Alert v-if="success" type="success" title="Success" :message="success" role="status" />
     <p v-if="busy" role="status" class="rounded-lg border border-gray-200 bg-white p-6 text-sm text-gray-600">Loading or saving data...</p>
-    <div v-else class="space-y-6">
+    <div :inert="busy" v-show="!busy || saving" class="space-y-6">
       <p v-if="closed" class="rounded-lg border border-green-200 bg-green-50 p-4 text-sm font-medium leading-6 text-green-800">Closed (CLOSED): evidence remains available below.</p>
       <p v-if="!eligible && !closed" role="status" class="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-900">Complete Stage 1 for a VAT LB case with the Preliminary Refund option before recording an application.</p>
       <p v-if="eligible && !caseData.preliminary_can_decide && !closed" role="status" class="rounded-lg border border-blue-200 bg-blue-50 p-4 text-sm leading-6 text-blue-900">You can view evidence only. Permission to record applications and decisions is required to save changes.</p>
@@ -17,7 +17,8 @@
           <p class="inline-flex rounded-full px-3 py-1 text-sm font-medium ring-1 ring-inset" :class="statusClasses('SUBMITTED')">Status: Submitted (SUBMITTED)</p>
           <label class="block text-sm font-medium text-gray-700 space-y-2">Submission date (required) <input v-model="submissionDate" type="date" required class="block w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" /></label>
           <label class="block text-sm font-medium text-gray-700 space-y-2">Requested amount (required) <input v-model="requestedAmount" type="text" inputmode="decimal" required pattern="[0-9]+(\.[0-9]{1,2})?" class="block w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" /></label>
-          <label class="block text-sm font-medium text-gray-700 space-y-2">Submission evidence (PDF, maximum 10 MB, required) <input type="file" accept=".pdf,application/pdf" required class="block w-full rounded-lg border border-dashed border-gray-300 p-4 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" @change="chooseFile" /></label>
+          <label class="block text-sm font-medium text-gray-700 space-y-2">Submission evidence (PDF, maximum 10 MB, required) <DocumentUploadGuidance />
+                <input type="file" accept=".pdf,application/pdf" required class="block w-full rounded-lg border border-dashed border-gray-300 p-4 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" @change="chooseFile" /></label>
           <label class="block text-sm font-medium text-gray-700 space-y-2">Explanation <textarea v-model="notes" maxlength="5000" class="block w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" /></label>
           <Button type="submit" :disabled="busy">Record Preliminary Refund Application</Button>
         </form>
@@ -80,7 +81,8 @@
               <h3 class="text-lg font-semibold text-gray-900">Record Tax Office Decision</h3>
               <label class="block text-sm font-medium text-gray-700 space-y-2">Tax Office outcome <select v-model="outcome" class="block w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"><option value="approve">Approved (APPROVED)</option><option value="reject">Rejected (REJECTED)</option></select></label>
               <label class="block text-sm font-medium text-gray-700 space-y-2">Decision date (required) <input v-model="decisionDate" type="date" required class="block w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" /></label>
-              <label class="block text-sm font-medium text-gray-700 space-y-2">Decision document (PDF, maximum 10 MB, required) <input type="file" accept=".pdf,application/pdf" required class="block w-full rounded-lg border border-dashed border-gray-300 p-4 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" @change="chooseFile" /></label>
+              <label class="block text-sm font-medium text-gray-700 space-y-2">Decision document (PDF, maximum 10 MB, required) <DocumentUploadGuidance />
+                <input type="file" accept=".pdf,application/pdf" required class="block w-full rounded-lg border border-dashed border-gray-300 p-4 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" @change="chooseFile" /></label>
               <label v-if="outcome === 'approve'" class="block text-sm font-medium text-gray-700 space-y-2">Approved amount (required) <input v-model="approvedAmount" type="text" inputmode="decimal" required pattern="[0-9]+(\.[0-9]{1,2})?" class="block w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" /></label>
               <label class="block text-sm font-medium text-gray-700 space-y-2">Reason {{ outcome === 'reject' ? '(required, at least 10 characters)' : '(optional)' }} <textarea v-model="reason" :minlength="outcome === 'reject' ? 10 : undefined" :required="outcome === 'reject'" maxlength="5000" class="block w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" /></label>
               <Button type="submit" :disabled="busy">Record Tax Office Decision</Button>
@@ -104,6 +106,8 @@
 </template>
 
 <script setup>
+const saving = ref(false)
+import DocumentUploadGuidance from '../components/DocumentUploadGuidance.vue'
 import { apiFetch as fetch, downloadPrivateDocument } from '../composables/useSessionApi.js'
 
 import { ref, computed, onMounted } from 'vue'
@@ -201,6 +205,7 @@ async function send(action) {
     if (action === 'approve') payload.append('approved_amount', approvedAmount.value)
     if (reason.value) payload.append('reason', reason.value)
   }
+  saving.value = true
   busy.value = true
   try {
     const url = `${base}/preliminary-refund-request` + (action === 'create' ? '' : `/${request.value.id}/${action}`)
@@ -209,9 +214,9 @@ async function send(action) {
     await load()
     success.value = action === 'create' ? 'Application recorded successfully.' : 'Tax Office decision recorded successfully.'
   } catch (e) { error.value = e.status ? e.message : 'Connection error. Please try again.' }
-  finally { busy.value = false }
+  finally { busy.value = false; saving.value = false }
 }
 onMounted(async () => {
-  try { await load() } catch (e) { error.value = e.status ? e.message : 'Connection error. Please try again.' } finally { busy.value = false }
+  try { await load() } catch (e) { error.value = e.status ? e.message : 'Connection error. Please try again.' } finally { busy.value = false; saving.value = false }
 })
 </script>

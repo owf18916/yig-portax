@@ -12,19 +12,17 @@ const REVISION_LABELS = {
     'auditor_name': 'Auditor Name',
     'auditor_phone': 'Auditor Phone',
     'auditor_email': 'Auditor Email',
+    'response_number': 'Nomor Tanggapan',
+    'response_date': 'Tanggal Tanggapan',
     'sphp_number': 'Nomor SPHP (SPHP Number)',
     'sphp_issue_date': 'Tanggal Diterbitkan (Issue Date)',
     'sphp_receipt_date': 'Tanggal Diterima (Receipt Date)',
-    'royalty_finding': 'Royalty Finding Amount',
-    'service_finding': 'Service Finding Amount',
-    'other_finding': 'Other Finding Amount',
+    'tp_finding_total_amount': 'TP Finding Total Amount',
+    'non_tp_finding_total_amount': 'NON-TP Finding Total Amount',
     'other_finding_notes': 'Notes for Other Findings',
     'skp_number': 'Nomor SKP (SKP Number)',
     'skp_type': 'Jenis SKP (SKP Type)',
     'skp_amount': 'Nilai SKP (SKP Amount)',
-    'royalty_correction': 'Royalty Correction Amount',
-    'service_correction': 'Service Correction Amount',
-    'other_correction': 'Other Correction Amount',
     'correction_notes': 'Catatan untuk koreksi (Notes for Corrections)',
     'user_routing_choice': 'Routing Choice (Refund/Objection)',
     'objection_number': 'Nomor Surat Keberatan (Objection Letter Number)',
@@ -47,7 +45,7 @@ const REVISION_LABELS = {
   'spt_number': 'SPT Number', 'filing_date': 'Filing Date', 'received_date': 'Received Date',
   'reported_amount': 'Reported Amount', 'vat_in_amount': 'Input VAT Amount', 'vat_out_amount': 'Output VAT Amount',
   'description': 'Description', 'auditor_position': 'Auditor Position', 'notes': 'Notes',
-  'skp_due_date': 'SKP Due Date', 'spuh_number': 'SPUH Number', 'reply_number': 'Reply Letter Number', 'reply_date': 'Reply Date',
+  'skp_due_date': 'SKP Due Date', 'spuh_number': 'SPUH Number', 'reply_number': 'Nomor Tanggapan', 'reply_date': 'Tanggal Tanggapan',
   'appeal_number': 'Appeal Letter Number', 'dispute_number': 'Dispute Number', 'appeal_amount': 'Appeal Amount',
   'appeal_grounds': 'Grounds for Appeal', 'decision_notes': 'Decision Notes', 'submission_number': 'Submission Number',
   'submission_amount': 'Submission Amount', 'refund_amount': 'Refund Amount',
@@ -62,8 +60,7 @@ export const revisionFieldLabel = (field, stage, definitions = []) => {
 }
 
 const MONEY_FIELDS = new Set(['reported_amount', 'disputed_amount', 'vat_in_amount', 'vat_out_amount',
-  'royalty_finding', 'service_finding', 'other_finding', 'skp_amount', 'royalty_correction',
-  'service_correction', 'other_correction', 'objection_amount', 'appeal_amount', 'decision_amount',
+  'tp_finding_total_amount', 'non_tp_finding_total_amount', 'skp_amount', 'objection_amount', 'appeal_amount', 'decision_amount',
   'submission_amount', 'review_amount', 'refund_amount'])
 export const isRevisionMoney = field => MONEY_FIELDS.has(field)
 // Mirrors RevisionFieldConfig::REQUIRED_VALUES; checked across all 12 stages.
@@ -86,6 +83,7 @@ export const revisionProposal = (stage, field, values) => {
     throw new Error('Enter a proposed value or explicitly clear the field.')
   }
   const value = values[field]
+  if (['tp_finding_total_amount', 'non_tp_finding_total_amount'].includes(field) && value !== null && value !== '' && !/^\d{1,13}(?:\.\d{1,2})?$/.test(String(value))) throw new Error('Enter a nonnegative amount with at most 13 whole digits and two decimal places.')
   if (value === null || value === '') {
     if (!revisionCanClear(stage, field)) throw new Error('This field cannot be cleared; enter a value.')
     return null
@@ -187,8 +185,8 @@ const FIELD_CONFIGURATIONS = {
       'spuh_number': 'SPUH Number',
       'issue_date': 'Issue Date',
       'receipt_date': 'Receipt Date',
-      'reply_number': 'Reply Letter Number',
-      'reply_date': 'Reply Date',
+      'reply_number': 'Nomor Tanggapan',
+      'reply_date': 'Tanggal Tanggapan',
       'supporting_docs': 'Supporting Documents'
     },
     availableFields: [

@@ -22,6 +22,8 @@ class SkpRecord extends Model
 
     protected $table = 'skp_records';
 
+    protected $hidden = ['royalty_correction', 'service_correction', 'other_correction'];
+
     protected $fillable = [
         'tax_case_id',
         'skp_number',
@@ -31,9 +33,8 @@ class SkpRecord extends Model
         'skp_type',
         'user_routing_choice',
         'skp_amount',
-        'royalty_correction',
-        'service_correction',
-        'other_correction',
+        'tp_finding_total_amount',
+        'non_tp_finding_total_amount',
         'correction_notes',
         'notes',
         'next_action',
@@ -46,9 +47,8 @@ class SkpRecord extends Model
 
     protected $casts = [
         'skp_amount' => 'decimal:2',
-        'royalty_correction' => 'decimal:2',
-        'service_correction' => 'decimal:2',
-        'other_correction' => 'decimal:2',
+        'tp_finding_total_amount' => 'decimal:2',
+        'non_tp_finding_total_amount' => 'decimal:2',
         'refund_amount' => 'decimal:2',
         'create_refund' => 'boolean',
         'continue_to_next_stage' => 'boolean',

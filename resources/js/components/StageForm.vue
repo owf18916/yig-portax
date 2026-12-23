@@ -139,8 +139,8 @@
               <FormField
                 v-if="field.type === 'number'"
                 :label="field.label"
-                :type="([7, 10, 12].includes(stageId) && field.key === 'decision_amount' || stageId === 11 && field.key === 'review_amount') ? 'text' : 'number'"
-                :inputmode="([7, 10, 12].includes(stageId) && field.key === 'decision_amount' || stageId === 11 && field.key === 'review_amount') ? 'decimal' : undefined"
+                :type="(['tp_finding_total_amount', 'non_tp_finding_total_amount'].includes(field.key) || [7, 10, 12].includes(stageId) && field.key === 'decision_amount' || stageId === 11 && field.key === 'review_amount') ? 'text' : 'number'"
+                :inputmode="(['tp_finding_total_amount', 'non_tp_finding_total_amount'].includes(field.key) || [7, 10, 12].includes(stageId) && field.key === 'decision_amount' || stageId === 11 && field.key === 'review_amount') ? 'decimal' : undefined"
                 v-model="formData[field.key]"
                 :placeholder="field.placeholder"
                 :required="field.required"
@@ -203,6 +203,7 @@
                 />
                 <div v-if="stageId === 3 && field.key === 'other_finding_notes'" class="mt-2 space-y-1">
                   <label for="other-findings-attachment" class="block text-sm font-medium text-gray-700 mb-1">Attachment for Notes for Other Findings (Optional)</label>
+                  <DocumentUploadGuidance v-if="!submissionComplete && !fieldsDisabled" />
                   <input id="other-findings-attachment" type="file" accept=".doc,.docx,.xls,.xlsx,.xlsb,.xlsm"
                     :disabled="uploadProgress > 0 || supplementaryUploading || submissionComplete || fieldsDisabled"
                     @change="handleSupplementaryUpload"
@@ -344,6 +345,7 @@
               </div>
 
               <div class="space-y-1">
+                <DocumentUploadGuidance v-if="!submissionComplete && !fieldsDisabled" />
                 <input
                   type="file"
                   multiple
@@ -472,6 +474,7 @@
 </template>
 
 <script setup>
+import DocumentUploadGuidance from './DocumentUploadGuidance.vue'
 import { session } from '../composables/useCurrentUser.js'
 import { apiFetch as fetch, inspectUpload, prepareUpload } from '../composables/useSessionApi.js'
 
@@ -773,7 +776,7 @@ onMounted(() => {
     } else {
       // Set default value based on field type
       if (field.type === 'number') {
-        formData[field.key] = 0
+        formData[field.key] = ['tp_finding_total_amount', 'non_tp_finding_total_amount'].includes(field.key) ? null : 0
       } else if (field.type === 'checkbox') {
         formData[field.key] = false
       } else {
@@ -1229,6 +1232,13 @@ const validateForm = (draft = false) => {
     if (error) { formErrors.refund_amount = error; isValid = false }
   }
 
+  for (const key of ['tp_finding_total_amount', 'non_tp_finding_total_amount']) {
+    const value = formData[key]
+    if ([3, 4].includes(props.stageId) && value != null && value !== '' && !/^\d{1,13}(?:\.\d{1,2})?$/.test(String(value))) {
+      formErrors[key] = 'Enter a nonnegative amount with at most 13 whole digits and two decimal places'
+      isValid = false
+    }
+  }
   // Validate required fields
   props.fields.forEach(field => {
     // Skip validation for readonly fields

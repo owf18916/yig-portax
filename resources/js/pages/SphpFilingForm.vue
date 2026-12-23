@@ -73,12 +73,12 @@ const currentDocuments = ref([])
 
 // Available fields untuk revisi
 const availableFields = [
+  'response_number', 'response_date',
   'sphp_number',
   'sphp_issue_date',
   'sphp_receipt_date',
-  'royalty_finding',
-  'service_finding',
-  'other_finding',
+  'tp_finding_total_amount',
+  'non_tp_finding_total_amount',
   'other_finding_notes',
   'supporting_docs'
 ]
@@ -108,27 +108,21 @@ const fields = ref([
     required: true,
     readonly: false
   },
+  { id: 8, type: 'text', key: 'response_number', label: 'Nomor Tanggapan', required: false },
+  { id: 9, type: 'date', key: 'response_date', label: 'Tanggal Tanggapan', required: false },
   {
     id: 4,
     type: 'number',
-    key: 'royalty_finding',
-    label: 'Royalty Finding Amount',
+    key: 'tp_finding_total_amount',
+    label: 'TP Finding Total Amount',
     required: false,
     readonly: false
   },
   {
     id: 5,
     type: 'number',
-    key: 'service_finding',
-    label: 'Service Finding Amount',
-    required: false,
-    readonly: false
-  },
-  {
-    id: 6,
-    type: 'number',
-    key: 'other_finding',
-    label: 'Other Finding Amount',
+    key: 'non_tp_finding_total_amount',
+    label: 'NON-TP Finding Total Amount',
     required: false,
     readonly: false
   },
@@ -144,12 +138,13 @@ const fields = ref([
 
 // Pre-fill form data
 const prefillData = ref({
+  response_number: '',
+  response_date: null,
   sphp_number: '',
   sphp_issue_date: null,
   sphp_receipt_date: null,
-  royalty_finding: 0,
-  service_finding: 0,
-  other_finding: 0,
+  tp_finding_total_amount: null,
+  non_tp_finding_total_amount: null,
   other_finding_notes: '',
   workflowHistories: []
 })
@@ -178,12 +173,13 @@ onMounted(async () => {
     const sphpRecord = caseFetchedData.sphp_record
     if (sphpRecord) {
       prefillData.value = {
+        response_number: sphpRecord.response_number ?? '',
+        response_date: formatDateForInput(sphpRecord.response_date),
         sphp_number: sphpRecord.sphp_number || '',
         sphp_issue_date: formatDateForInput(sphpRecord.sphp_issue_date),
         sphp_receipt_date: formatDateForInput(sphpRecord.sphp_receipt_date),
-        royalty_finding: sphpRecord.royalty_finding || 0,
-        service_finding: sphpRecord.service_finding || 0,
-        other_finding: sphpRecord.other_finding || 0,
+        tp_finding_total_amount: sphpRecord.tp_finding_total_amount ?? null,
+        non_tp_finding_total_amount: sphpRecord.non_tp_finding_total_amount ?? null,
         other_finding_notes: sphpRecord.other_finding_notes || '',
         workflowHistories: caseFetchedData.workflow_histories || []
       }
@@ -258,12 +254,13 @@ const refreshTaxCase = async () => {
       const sphpRecord = caseFetchedData.sphp_record
       if (sphpRecord) {
         prefillData.value = {
+          response_number: sphpRecord.response_number ?? '',
+          response_date: formatDateForInput(sphpRecord.response_date),
           sphp_number: sphpRecord.sphp_number || '',
           sphp_issue_date: formatDateForInput(sphpRecord.sphp_issue_date),
           sphp_receipt_date: formatDateForInput(sphpRecord.sphp_receipt_date),
-          royalty_finding: sphpRecord.royalty_finding || 0,
-          service_finding: sphpRecord.service_finding || 0,
-          other_finding: sphpRecord.other_finding || 0,
+          tp_finding_total_amount: sphpRecord.tp_finding_total_amount ?? null,
+          non_tp_finding_total_amount: sphpRecord.non_tp_finding_total_amount ?? null,
           other_finding_notes: sphpRecord.other_finding_notes || '',
           workflowHistories: caseFetchedData.workflow_histories || []
         }

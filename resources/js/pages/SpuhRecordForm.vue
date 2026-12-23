@@ -111,7 +111,7 @@ const fields = ref([
     id: 4,
     type: 'text',
     key: 'reply_number',
-    label: 'Nomor Surat Balasan (Reply Letter Number)',
+    label: 'Nomor Tanggapan',
     required: false,
     readonly: false,
     placeholder: 'e.g., BAL-2024-001'
@@ -120,7 +120,7 @@ const fields = ref([
     id: 5,
     type: 'date',
     key: 'reply_date',
-    label: 'Tanggal Penyerahan (Submission Date)',
+    label: 'Tanggal Tanggapan',
     required: false,
     readonly: false
   }

@@ -8,6 +8,7 @@ if (! in_array($driver, ['sqlite', 'pgsql'], true)) {
     throw new RuntimeException('Only sqlite and pgsql disposable targets are supported.');
 }
 $settings = [
+    'APP_ROUTES_CACHE' => sys_get_temp_dir().'/portax_no_routes_'.bin2hex(random_bytes(8)).'.php',
     'APP_ENV' => 'testing', 'APP_CONFIG_CACHE' => sys_get_temp_dir().'/portax_no_config_'.bin2hex(random_bytes(8)).'.php',
     'DB_CONNECTION' => $driver, 'DB_URL' => '', 'DB_DATABASE' => ':memory:',
     'CACHE_STORE' => 'array', 'SESSION_DRIVER' => 'array', 'QUEUE_CONNECTION' => 'sync',
@@ -77,14 +78,17 @@ if (($argv[2] ?? '') === 'concurrency') {
     require __DIR__.'/support/kian-pg-lock-check.php';
     exit(0);
 }
-// The PHPUnit application inherits exactly the verified environment above.
+putenv('PORTAX_VERIFIED_TEST_DRIVER='.$driver);
+putenv('PORTAX_VERIFIED_TEST_DATABASE='.$settings['DB_DATABASE']);
+// Recheck the child after PHPUnit XML environment processing.
 $args = array_slice($argv, 2);
-if (($args[0] ?? '') === 'artisan-test') {
-    passthru(escapeshellarg(PHP_BINARY).' '.escapeshellarg(__DIR__.'/../artisan').' test --compact --do-not-cache-result', $code);
-    exit($code);
+foreach ($args as $argument) {
+    if (str_starts_with($argument, '--bootstrap') || $argument === 'artisan-test') {
+        throw new RuntimeException('Use the guarded PHPUnit bootstrap; alternate bootstraps and artisan-test are forbidden.');
+    }
 }
 if (! $args) {
     $args = ['--filter=KianMultiStageConstraintTest|DecisionPointContractNormalizationTest|EntityAuthorizationHardeningTest'];
 }
-passthru(escapeshellarg(PHP_BINARY).' '.escapeshellarg(__DIR__.'/../vendor/phpunit/phpunit/phpunit').' --do-not-cache-result '.implode(' ', array_map('escapeshellarg', $args)), $code);
+passthru(escapeshellarg(PHP_BINARY).' '.escapeshellarg(__DIR__.'/../vendor/phpunit/phpunit/phpunit').' --bootstrap '.escapeshellarg(__DIR__.'/support/verified-test-bootstrap.php').' --do-not-cache-result '.implode(' ', array_map('escapeshellarg', $args)), $code);
 exit($code);

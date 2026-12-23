@@ -328,6 +328,14 @@ Route::middleware('auth')->prefix('tax-cases')->group(function () {
                     $request->merge(app(DecisionPointRefundService::class)->normalizeInput($request->all(), $isDraft));
                 }
 
+                if (in_array($stage, [3, 4], true)) {
+                    $request->validate([
+                        'tp_finding_total_amount' => 'nullable|numeric|min:0|max:9999999999999.99|regex:/^\d{1,13}(?:\.\d{1,2})?$/D',
+                        'non_tp_finding_total_amount' => 'nullable|numeric|min:0|max:9999999999999.99|regex:/^\d{1,13}(?:\.\d{1,2})?$/D',
+                    ]);
+                }
+                if ($stage === 3) $request->validate(['response_number' => 'nullable|string|max:255', 'response_date' => 'nullable|date']);
+
                 if ($stage === 1) {
                     app(\App\Services\SptFilingContract::class)->validate($request->all(), $taxCase);
                     $request->validate(['disputed_amount' => 'sometimes|required|numeric|min:0', 'spt_position_type' => 'sometimes|required|in:LB,KB,NIHIL']);
@@ -417,8 +425,8 @@ Route::middleware('auth')->prefix('tax-cases')->group(function () {
                     );
                 } elseif ($stage == 3) {
                     $sphpData = $request->only([
-                        'sphp_number', 'sphp_issue_date', 'sphp_receipt_date',
-                        'royalty_finding', 'service_finding', 'other_finding', 'other_finding_notes'
+                        'response_number', 'response_date', 'sphp_number', 'sphp_issue_date', 'sphp_receipt_date',
+                        'tp_finding_total_amount', 'non_tp_finding_total_amount', 'other_finding_notes'
                     ]);
                     $sphpData['tax_case_id'] = $taxCase->id;
                     \App\Models\SphpRecord::updateOrCreate(
@@ -428,7 +436,7 @@ Route::middleware('auth')->prefix('tax-cases')->group(function () {
                 } elseif ($stage == 4) {
                     $skpData = $request->only([
                         'skp_number', 'issue_date', 'receipt_date', 'skp_due_date', 'skp_type',
-                        'skp_amount', 'royalty_correction', 'service_correction', 'other_correction', 'notes',
+                        'skp_amount', 'tp_finding_total_amount', 'non_tp_finding_total_amount', 'notes',
                         'correction_notes', 'user_routing_choice', 'create_refund', 'refund_amount', 'continue_to_next_stage'
                     ]);
                     

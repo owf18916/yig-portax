@@ -1,0 +1,7 @@
+<?xml version="1.0"?>
+<phpunit>
+  <php>
+    <!-- Must be rejected before PHPUnit discovers or runs any test. -->
+    <env name="DB_CONNECTION" value="pgsql" force="true"/>
+  </php>
+</phpunit>

@@ -181,7 +181,7 @@ class WorkflowFieldImprovementsTest extends TestCase
 
     private function user(Entity $entity): User
     {
-        $role = Role::firstOrCreate(['code' => 'user'], ['name' => 'User']);
+        $role = Role::firstOrCreate(['code' => 'user'], ['name' => 'User', 'permissions' => ['submit_cases']]);
 
         return User::factory()->create([
             'entity_id' => $entity->id,

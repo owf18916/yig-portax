@@ -22,7 +22,7 @@ class StageSpecificEndpointAlignmentTest extends TestCase
         parent::setUp();
         Queue::fake();
         $entity = Entity::create(['code' => 'AFF', 'name' => 'Affiliate', 'entity_type' => 'AFFILIATE', 'tax_id' => 'AFF-TAX']);
-        $role = Role::create(['code' => 'user', 'name' => 'User']);
+        $role = Role::create(['code' => 'user', 'name' => 'User', 'permissions' => ['submit_cases']]);
         $this->user = User::factory()->create(['entity_id' => $entity->id, 'role_id' => $role->id, 'is_active' => true]);
         $year = FiscalYear::create(['year' => 2026, 'start_date' => '2026-01-01', 'end_date' => '2026-12-31']);
         $currency = Currency::create(['code' => 'IDR', 'name' => 'Rupiah', 'symbol' => 'Rp']);
@@ -37,20 +37,38 @@ class StageSpecificEndpointAlignmentTest extends TestCase
         $this->actingAs($this->user);
     }
 
+    public function test_sphp_new_amounts_and_optional_response_contract(): void
+    {
+        $this->case->update(['current_stage' => 2]);
+        $base = ['sphp_number' => 'SPHP-UAT02', 'sphp_issue_date' => '2026-12-23'];
+        foreach (['-1', '10000000000000', '1.234', '1e3'] as $invalid) {
+            $this->postJson($this->url('sphp-records'), $base + ['tp_finding_total_amount' => $invalid])->assertUnprocessable();
+        }
+        $this->postJson($this->url('sphp-records'), $base + [
+            'response_number' => str_repeat('x', 256), 'response_date' => 'invalid',
+        ])->assertUnprocessable();
+        $this->postJson($this->url('sphp-records'), $base + [
+            'tp_finding_total_amount' => '9999999999999.99', 'non_tp_finding_total_amount' => '0',
+            'response_number' => 'Response', 'response_date' => '2026-12-23',
+        ])->assertCreated()->assertJsonPath('data.tp_finding_total_amount', '9999999999999.99')
+            ->assertJsonPath('data.non_tp_finding_total_amount', '0.00')
+            ->assertJsonPath('data.response_number', 'Response')->assertJsonMissingPath('data.royalty_finding');
+        $this->assertSame('2026-12-23', $this->case->fresh()->sphpRecord->response_date->format('Y-m-d'));
+    }
+
     public function test_sphp_current_fields_persist_and_create_one_valid_draft_history(): void
     {
         $this->case->update(['current_stage' => 2]);
         $payload = [
             'sphp_number' => 'SPHP-01', 'sphp_issue_date' => '2026-09-01',
-            'sphp_receipt_date' => '2026-09-02', 'royalty_finding' => 10.25,
-            'service_finding' => 20, 'other_finding' => 30,
+            'sphp_receipt_date' => '2026-09-02', 'tp_finding_total_amount' => 10.25, 'non_tp_finding_total_amount' => 20,
             'other_finding_notes' => 'Current findings', 'next_action' => 'Review',
             'next_action_due_date' => '2026-10-01', 'status_comment' => 'Pending',
         ];
         $response = $this->postJson($this->url('sphp-records'), $payload)
             ->assertCreated()->assertJsonPath('success', true)
             ->assertJsonPath('data.other_finding_notes', 'Current findings')
-            ->assertJsonPath('data.royalty_finding', '10.25');
+            ->assertJsonPath('data.tp_finding_total_amount', '10.25');
         $record = SphpRecord::findOrFail($response->json('data.id'));
         foreach ($payload as $key => $value) {
             $actual = $record->getAttribute($key);
@@ -90,7 +108,7 @@ class StageSpecificEndpointAlignmentTest extends TestCase
         $payload = array_replace([
             'skp_number' => 'SKP-01', 'issue_date' => '2026-09-01', 'receipt_date' => '2026-09-02',
             'skp_due_date' => $dueDate, 'skp_type' => 'LB', 'skp_amount' => 40,
-            'royalty_correction' => 10, 'service_correction' => 20, 'other_correction' => 5,
+            'tp_finding_total_amount' => 10, 'non_tp_finding_total_amount' => 20,
             'correction_notes' => 'Current corrections', 'user_routing_choice' => 'objection',
         ], $choices);
         $response = $this->postJson($this->url('skp-records'), $payload)->assertCreated()
@@ -161,6 +179,61 @@ class StageSpecificEndpointAlignmentTest extends TestCase
     private function url(string $endpoint): string
     {
         return "/api/tax-cases/{$this->case->id}/{$endpoint}";
+    }
+
+    public static function findingEndpoints(): array
+    {
+        return [[3, false], [4, false], [3, true], [4, true]];
+    }
+
+    #[DataProvider('findingEndpoints')]
+    public function test_independent_finding_amount_matrix(int $stage, bool $dedicated): void
+    {
+        $this->case->update(['current_stage' => $stage]);
+        foreach (range(1, $stage - 1) as $previous) {
+            WorkflowHistory::create(['tax_case_id' => $this->case->id, 'stage_id' => $previous,
+                'stage_from' => $previous, 'stage_to' => $previous + 1, 'action' => 'submitted',
+                'status' => 'submitted', 'user_id' => $this->user->id]);
+        }
+        $url = $dedicated ? $this->url($stage === 3 ? 'sphp-records' : 'skp-records')
+            : "/api/tax-cases/{$this->case->id}/workflow/{$stage}";
+        $base = $stage === 3 ? ['sphp_number' => 'MATRIX', 'sphp_issue_date' => '2026-12-23']
+            : ['skp_number' => 'MATRIX', 'issue_date' => '2026-12-23', 'skp_type' => 'LB', 'skp_amount' => '40'];
+        if (!$dedicated) $base['action'] = 'draft';
+        foreach (['tp_finding_total_amount', 'non_tp_finding_total_amount'] as $field) {
+            foreach (['-1', '10000000000000', '1.234', '1e3'] as $invalid) {
+                $this->postJson($url, $base + [$field => $invalid])->assertUnprocessable()->assertJsonValidationErrors($field);
+            }
+        }
+        $this->postJson($url, $base + ['tp_finding_total_amount' => '12.34', 'non_tp_finding_total_amount' => '0'])->assertSuccessful();
+        $relation = $stage === 3 ? 'sphpRecord' : 'skpRecord';
+        $record = $this->case->fresh()->{$relation};
+        $this->assertSame('12.34', $record->tp_finding_total_amount);
+        $this->assertSame('0.00', $record->non_tp_finding_total_amount);
+        $this->assertSame('100.00', $this->case->fresh()->disputed_amount);
+        if (!$dedicated) {
+            $this->postJson($url, ['action' => 'draft', 'tp_finding_total_amount' => null])->assertOk();
+            $this->assertNull($record->fresh()->tp_finding_total_amount);
+            $this->assertSame('0.00', $record->fresh()->non_tp_finding_total_amount);
+        }
+    }
+
+    public function test_sphp_response_partial_updates_and_clear(): void
+    {
+        $this->case->update(['current_stage' => 3]);
+        foreach ([1, 2] as $stage) WorkflowHistory::create(['tax_case_id' => $this->case->id,
+            'stage_id' => $stage, 'stage_from' => $stage, 'stage_to' => $stage + 1,
+            'action' => 'submitted', 'status' => 'submitted', 'user_id' => $this->user->id]);
+        $url = "/api/tax-cases/{$this->case->id}/workflow/3";
+        $this->postJson($url, ['action' => 'draft', 'response_number' => 'R'])->assertOk();
+        $this->assertNull($this->case->fresh()->sphpRecord->response_date);
+        $this->postJson($url, ['action' => 'draft', 'response_date' => '2026-12-31'])->assertOk();
+        $record = $this->case->fresh()->sphpRecord;
+        $this->assertSame('R', $record->response_number);
+        $this->assertSame('2026-12-31', $record->response_date->format('Y-m-d'));
+        $this->postJson($url, ['action' => 'draft', 'response_number' => null, 'response_date' => null])->assertOk();
+        $this->assertNull($record->fresh()->response_number);
+        $this->assertNull($record->fresh()->response_date);
     }
 
     private function assertHistory(int $stage, string $status, ?int $next): void

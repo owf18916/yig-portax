@@ -643,14 +643,14 @@ class RevisionStateReconciliationTest extends TestCase
     public function test_nullable_clear_is_applied_but_required_and_malformed_values_never_create_requests(): void
     {
         $this->target->update(['correction_notes'=>'Saved note']);
-        foreach ([['skp_type'=>null], ['skp_amount'=>null], ['skp_number'=>''], ['continue_to_next_stage'=>''], ['royalty_correction'=>'1e5'], ['royalty_correction'=>'1.234']] as $values) {
+        foreach ([['skp_type'=>null], ['skp_amount'=>null], ['skp_number'=>''], ['continue_to_next_stage'=>''], ['tp_finding_total_amount'=>'1e5'], ['tp_finding_total_amount'=>'1.234']] as $values) {
             $this->request($values, array_keys($values))->assertUnprocessable();
             $this->assertDatabaseCount('revisions',0);
         }
-        $revision = $this->request(['correction_notes'=>null, 'royalty_correction'=>'0'], ['correction_notes','royalty_correction'])->assertCreated()->json('revision');
+        $revision = $this->request(['correction_notes'=>null, 'tp_finding_total_amount'=>'0'], ['correction_notes','tp_finding_total_amount'])->assertCreated()->json('revision');
         $this->actingAs($this->approver)->patchJson("/api/tax-cases/{$this->case->id}/revisions/{$revision['id']}/decide", ['decision'=>'approve'])->assertOk();
         $this->assertNull($this->target->fresh()->correction_notes);
-        $this->assertEquals(0, $this->target->fresh()->royalty_correction);
+        $this->assertEquals(0, $this->target->fresh()->tp_finding_total_amount);
     }
 
     public function test_g3_review_amount_exact_cents_and_nullable_audit_round_trip(): void
@@ -759,6 +759,29 @@ class RevisionStateReconciliationTest extends TestCase
     }
 
     private function requestUrl(): string { return "/api/tax-cases/{$this->case->id}/revisions/request"; }
+    public function test_sphp_response_revision_apply_clear_and_stale_rejection(): void
+    {
+        WorkflowHistory::where('tax_case_id', $this->case->id)->where('stage_id', 4)->delete();
+        $this->target->delete();
+        $this->case->update(['current_stage' => 3]);
+        $target = \App\Models\SphpRecord::create(['tax_case_id' => $this->case->id]);
+        foreach ([['response_number' => 'R', 'response_date' => '2026-12-31'],
+            ['response_number' => null, 'response_date' => null]] as $values) {
+            $payload = $this->payload($values, array_keys($values));
+            $payload['stage_code'] = 3;
+            $response = $this->actingAs($this->requester)->postJson($this->requestUrl(), ['payload' => json_encode($payload)])->assertCreated();
+            $id = $response->json('revision.id');
+            $this->actingAs($this->approver)->patchJson("/api/tax-cases/{$this->case->id}/revisions/{$id}/decide", ['decision' => 'approve'])->assertOk();
+            $this->assertSame($values['response_number'], $target->fresh()->response_number);
+            $this->assertSame($values['response_date'], $target->fresh()->response_date?->format('Y-m-d'));
+        }
+        $payload = $this->payload(['response_number' => 'stale'], ['response_number']);
+        $payload['stage_code'] = 3;
+        $id = $this->actingAs($this->requester)->postJson($this->requestUrl(), ['payload' => json_encode($payload)])->assertCreated()->json('revision.id');
+        $target->update(['response_number' => 'concurrent']);
+        $this->actingAs($this->approver)->patchJson("/api/tax-cases/{$this->case->id}/revisions/{$id}/decide", ['decision' => 'approve'])->assertUnprocessable();
+        $this->assertSame('concurrent', $target->fresh()->response_number);
+    }
     private function payload(array $values, array $fields): array { return ['stage_code'=>4,'fields'=>$fields,'reason'=>'A sufficiently detailed revision reason','proposed_values'=>$values,'proposed_document_changes'=>['files_to_delete'=>[],'files_to_add'=>[]]]; }
     private function history(int $stage): void { WorkflowHistory::create(['tax_case_id'=>$this->case->id,'stage_id'=>$stage,'stage_from'=>$stage,'stage_to'=>$stage<12?$stage+1:null,'action'=>'submitted','status'=>'submitted','user_id'=>$this->requester->id]); }
 }

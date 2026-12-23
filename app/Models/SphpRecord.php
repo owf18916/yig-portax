@@ -12,14 +12,17 @@ class SphpRecord extends Model
 
     protected $table = 'sphp_records';
 
+    protected $hidden = ['royalty_finding', 'service_finding', 'other_finding'];
+
     protected $fillable = [
         'tax_case_id',
         'sphp_number',
+        'response_number',
+        'response_date',
         'sphp_issue_date',
         'sphp_receipt_date',
-        'royalty_finding',
-        'service_finding',
-        'other_finding',
+        'tp_finding_total_amount',
+        'non_tp_finding_total_amount',
         'other_finding_notes',
         'next_action',
         'next_action_due_date',
@@ -27,9 +30,9 @@ class SphpRecord extends Model
     ];
 
     protected $casts = [
-        'royalty_finding' => 'decimal:2',
-        'service_finding' => 'decimal:2',
-        'other_finding' => 'decimal:2',
+        'response_date' => 'date',
+        'tp_finding_total_amount' => 'decimal:2',
+        'non_tp_finding_total_amount' => 'decimal:2',
         'sphp_issue_date' => 'date',
         'sphp_receipt_date' => 'date',
         'next_action_due_date' => 'date',

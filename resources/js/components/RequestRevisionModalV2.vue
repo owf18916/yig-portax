@@ -246,6 +246,7 @@
               <!-- Upload New Files -->
               <div class="sub-section mt-3">
                 <label class="font-semibold text-xs">Add New Documents:</label>
+                <DocumentUploadGuidance />
                 <input
                   type="file"
                   multiple
@@ -346,6 +347,7 @@
 </template>
 
 <script setup>
+import DocumentUploadGuidance from './DocumentUploadGuidance.vue'
 import { apiFetch as fetch } from '../composables/useSessionApi.js'
 
 import SptFilingMethod from './SptFilingMethod.vue'
@@ -378,8 +380,8 @@ const props = defineProps({
 const REVISION_FIELDS_BY_STAGE = {
   1: ['spt_position_type', 'spt_number', 'spt_type', 'filing_date', 'received_date', 'reported_amount', 'disputed_amount', 'vat_in_amount', 'vat_out_amount', 'description'],
   2: ['sp2_number', 'issue_date', 'receipt_date', 'auditor_name', 'auditor_position', 'auditor_phone', 'auditor_email', 'notes'],
-  3: ['sphp_number', 'sphp_issue_date', 'sphp_receipt_date', 'royalty_finding', 'service_finding', 'other_finding', 'other_finding_notes'],
-  4: ['skp_number', 'issue_date', 'receipt_date', 'skp_due_date', 'skp_type', 'skp_amount', 'royalty_correction', 'service_correction', 'other_correction', 'correction_notes', 'create_refund', 'refund_amount', 'continue_to_next_stage'],
+  3: ['response_number', 'response_date', 'sphp_number', 'sphp_issue_date', 'sphp_receipt_date', 'tp_finding_total_amount', 'non_tp_finding_total_amount', 'other_finding_notes'],
+  4: ['skp_number', 'issue_date', 'receipt_date', 'skp_due_date', 'skp_type', 'skp_amount', 'tp_finding_total_amount', 'non_tp_finding_total_amount', 'correction_notes', 'create_refund', 'refund_amount', 'continue_to_next_stage'],
   5: ['objection_number', 'submission_date', 'objection_amount', 'objection_grounds', 'supporting_evidence', 'notes'],
   6: ['spuh_number', 'issue_date', 'receipt_date', 'reply_number', 'reply_date', 'notes'],
   7: ['decision_number', 'decision_date', 'decision_type', 'decision_amount', 'decision_notes', 'create_refund', 'refund_amount', 'continue_to_next_stage'],
@@ -480,21 +482,20 @@ const getFieldType = (field) => {
     'auditor_position': 'text',
     'notes': 'textarea',
     'skp_due_date': 'date',
+    'response_number': 'text',
+    'response_date': 'date',
+    'reply_date': 'date',
     'sphp_number': 'text',
     'sphp_issue_date': 'date',
     'sphp_receipt_date': 'date',
-    'royalty_finding': 'number',
-    'service_finding': 'number',
-    'other_finding': 'number',
+    'tp_finding_total_amount': 'number',
+    'non_tp_finding_total_amount': 'number',
     'other_finding_notes': 'textarea',
     'skp_number': 'text',
     'issue_date': 'date',
     'receipt_date': 'date',
     'skp_type': 'select',
     'skp_amount': 'number',
-    'royalty_correction': 'number',
-    'service_correction': 'number',
-    'other_correction': 'number',
     'correction_notes': 'textarea',
     'user_routing_choice': 'select',
     'objection_number': 'text',

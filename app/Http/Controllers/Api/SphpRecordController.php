@@ -16,12 +16,13 @@ class SphpRecordController extends ApiController
     public function store(Request $request, TaxCase $taxCase)
     {
         $validated = $request->validate([
+            'response_number' => 'nullable|string|max:255',
+            'response_date' => 'nullable|date',
             'sphp_number' => 'required|string|max:255|unique:sphp_records',
             'sphp_issue_date' => 'required|date',
             'sphp_receipt_date' => 'nullable|date',
-            'royalty_finding' => 'nullable|numeric|between:-9999999999999.99,9999999999999.99',
-            'service_finding' => 'nullable|numeric|between:-9999999999999.99,9999999999999.99',
-            'other_finding' => 'nullable|numeric|between:-9999999999999.99,9999999999999.99',
+            'tp_finding_total_amount' => 'nullable|numeric|min:0|max:9999999999999.99|regex:/^\d{1,13}(?:\.\d{1,2})?$/D',
+            'non_tp_finding_total_amount' => 'nullable|numeric|min:0|max:9999999999999.99|regex:/^\d{1,13}(?:\.\d{1,2})?$/D',
             'other_finding_notes' => 'nullable|string',
             'next_action' => 'nullable|string',
             'next_action_due_date' => 'nullable|date',
